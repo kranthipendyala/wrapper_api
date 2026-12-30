@@ -1,0 +1,2213 @@
+{
+  "info": {
+    "name": "Es CDBMS",
+    "description": "Elasticsearch CDBMS API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Auto-login if token is empty or missing",
+          "var token = pm.collectionVariables.get('token');",
+          "if (!token && pm.info.requestName !== 'Login') {",
+          "    var baseUrl = pm.collectionVariables.get('base_url');",
+          "    pm.sendRequest({",
+          "        url: baseUrl + '/api/auth/login',",
+          "        method: 'POST',",
+          "        header: { 'Content-Type': 'application/json' },",
+          "        body: { mode: 'raw', raw: JSON.stringify({ username: 'YOUR_USERNAME', password: 'YOUR_PASSWORD' }) }",
+          "    }, function(err, res) {",
+          "        if (!err && res.json().token) {",
+          "            pm.collectionVariables.set('token', res.json().token);",
+          "            console.log('Auto-login: token saved');",
+          "        }",
+          "    });",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Auto-save refreshed token from response header",
+          "var newToken = pm.response.headers.get('X-New-Token');",
+          "if (newToken) {",
+          "    pm.collectionVariables.set('token', newToken);",
+          "    console.log('Token auto-refreshed from header!');",
+          "}",
+          "",
+          "// If 401 expired, auto re-login and retry",
+          "if (pm.response.code === 401) {",
+          "    var body = pm.response.json();",
+          "    if (body.expired) {",
+          "        var baseUrl = pm.collectionVariables.get('base_url');",
+          "        pm.sendRequest({",
+          "            url: baseUrl + '/api/auth/login',",
+          "            method: 'POST',",
+          "            header: { 'Content-Type': 'application/json' },",
+          "            body: { mode: 'raw', raw: JSON.stringify({ username: 'YOUR_USERNAME', password: 'YOUR_PASSWORD' }) }",
+          "        }, function(err, res) {",
+          "            if (!err && res.json().token) {",
+          "                pm.collectionVariables.set('token', res.json().token);",
+          "                console.log('Token expired - auto re-login done. Run request again.');",
+          "            }",
+          "        });",
+          "    }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "    console.log('Token saved automatically!');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"jayaram\",\n    \"password\": \"magnus1@345\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('token', jsonData.token);",
+                  "    console.log('Token refreshed and saved!');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "" },
+            "url": {
+              "raw": "{{base_url}}/api/auth/refresh",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "Exchange current token for a new one. Works even if token expired within the last 30 days (grace period). New token is auto-saved to collection variable."
+          }
+        },
+        {
+          "name": "Token Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "status"]
+            },
+            "description": "Check token validity, expiry date, and days remaining. Shows if refresh is needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Conferences",
+      "item": [
+        {
+          "name": "Get All Conferences",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/conferences",
+              "host": ["{{base_url}}"],
+              "path": ["api", "conferences"]
+            }
+          }
+        },
+        {
+          "name": "Search Conferences",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/conferences/search?q=Neurology",
+              "host": ["{{base_url}}"],
+              "path": ["api", "conferences", "search"],
+              "query": [{ "key": "q", "value": "Neurology" }]
+            }
+          }
+        },
+        {
+          "name": "Get Conference By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/conferences/pc_234",
+              "host": ["{{base_url}}"],
+              "path": ["api", "conferences", "pc_234"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Past Events",
+      "item": [
+        {
+          "name": "Get All Past Events",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/past-events",
+              "host": ["{{base_url}}"],
+              "path": ["api", "past-events"]
+            }
+          }
+        },
+        {
+          "name": "Search Past Events",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/past-events/search?q=2024",
+              "host": ["{{base_url}}"],
+              "path": ["api", "past-events", "search"],
+              "query": [{ "key": "q", "value": "2024" }]
+            }
+          }
+        },
+        {
+          "name": "Get Past Event By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/past-events/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "past-events", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clone Past Events",
+      "item": [
+        {
+          "name": "Get All Clone Past Events",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/clone-past-events",
+              "host": ["{{base_url}}"],
+              "path": ["api", "clone-past-events"]
+            }
+          }
+        },
+        {
+          "name": "Search Clone Past Events",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/clone-past-events/search?q=2024",
+              "host": ["{{base_url}}"],
+              "path": ["api", "clone-past-events", "search"],
+              "query": [{ "key": "q", "value": "2024" }]
+            }
+          }
+        },
+        {
+          "name": "Get Clone Past Event By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/clone-past-events/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "clone-past-events", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scientific Sessions",
+      "item": [
+        {
+          "name": "Get All Scientific Sessions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/scientific-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "scientific-sessions"]
+            }
+          }
+        },
+        {
+          "name": "Search Scientific Sessions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/scientific-sessions/search?q=biology",
+              "host": ["{{base_url}}"],
+              "path": ["api", "scientific-sessions", "search"],
+              "query": [{ "key": "q", "value": "biology" }]
+            }
+          }
+        },
+        {
+          "name": "Get Scientific Session By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/scientific-sessions/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "scientific-sessions", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Committee Members",
+      "item": [
+        {
+          "name": "Get All Committee Members",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/committee-members",
+              "host": ["{{base_url}}"],
+              "path": ["api", "committee-members"]
+            }
+          }
+        },
+        {
+          "name": "Search Committee Members",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/committee-members/search?q=professor",
+              "host": ["{{base_url}}"],
+              "path": ["api", "committee-members", "search"],
+              "query": [{ "key": "q", "value": "professor" }]
+            }
+          }
+        },
+        {
+          "name": "Get Committee Member By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/committee-members/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "committee-members", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Committee Program",
+      "item": [
+        {
+          "name": "Get All Committee Programs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/committee-program",
+              "host": ["{{base_url}}"],
+              "path": ["api", "committee-program"]
+            }
+          }
+        },
+        {
+          "name": "Search Committee Programs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/committee-program/search?q=keynote",
+              "host": ["{{base_url}}"],
+              "path": ["api", "committee-program", "search"],
+              "query": [{ "key": "q", "value": "keynote" }]
+            }
+          }
+        },
+        {
+          "name": "Get Committee Program By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/committee-program/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "committee-program", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Information Pages",
+      "item": [
+        {
+          "name": "Get All Information Pages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/information-pages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "information-pages"]
+            }
+          }
+        },
+        {
+          "name": "Search Information Pages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/information-pages/search?q=about",
+              "host": ["{{base_url}}"],
+              "path": ["api", "information-pages", "search"],
+              "query": [{ "key": "q", "value": "about" }]
+            }
+          }
+        },
+        {
+          "name": "Get Information Page By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/information-pages/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "information-pages", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update Information Page",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"title\": \"Updated Title\",\n    \"content\": \"Updated content here\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/information-pages/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "information-pages", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Editions",
+      "item": [
+        {
+          "name": "Get All Editions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/editions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "editions"]
+            }
+          }
+        },
+        {
+          "name": "Search Editions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/editions/search?q=2024",
+              "host": ["{{base_url}}"],
+              "path": ["api", "editions", "search"],
+              "query": [{ "key": "q", "value": "2024" }]
+            }
+          }
+        },
+        {
+          "name": "Get Edition By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/editions/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "editions", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update Edition",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"title\": \"Updated Edition Title\",\n    \"year\": \"2025\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/editions/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "editions", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Menu Pages",
+      "item": [
+        {
+          "name": "Get All Menu Pages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/menu-pages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "menu-pages"]
+            }
+          }
+        },
+        {
+          "name": "Search Menu Pages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/menu-pages/search?q=home",
+              "host": ["{{base_url}}"],
+              "path": ["api", "menu-pages", "search"],
+              "query": [{ "key": "q", "value": "home" }]
+            }
+          }
+        },
+        {
+          "name": "Get Menu Page By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/menu-pages/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "menu-pages", "1"]
+            }
+          }
+        },
+        {
+          "name": "Update Menu Page",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"title\": \"Updated Menu Title\",\n    \"slug\": \"updated-slug\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/menu-pages/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "menu-pages", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Primary Conferences",
+      "description": "Node.js wrapper for CDBMS primary conferences endpoints.",
+      "item": [
+        {
+          "name": "Get All Primary Conferences",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/primary-conferences",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "primary-conferences"]
+            },
+            "description": "Returns all primary conferences with edition counts, common links, and schedule data via CDBMS API."
+          }
+        },
+        {
+          "name": "Get Primary Conference by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/primary-conferences/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "primary-conferences", "1"]
+            },
+            "description": "Returns a single primary conference with editions, links, and schedule."
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Conferences",
+      "description": "Node.js wrapper for CDBMS conference editions endpoints.",
+      "item": [
+        {
+          "name": "Get All Conferences",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/conferences",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "conferences"]
+            },
+            "description": "Returns all conference editions with venue, tickets, and meta details."
+          }
+        },
+        {
+          "name": "Get Conferences by pc_id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/conferences?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "conferences"],
+              "query": [{ "key": "pc_id", "value": "1", "description": "Filter by primary conference ID" }]
+            }
+          }
+        },
+        {
+          "name": "Get Conference by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/conferences/5",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "conferences", "5"]
+            },
+            "description": "Returns a single conference by its ID."
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Editions",
+      "description": "Node.js wrapper for CDBMS editions endpoints.",
+      "item": [
+        {
+          "name": "Get All Editions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/editions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "editions"]
+            },
+            "description": "Returns editions grouped by primary conference."
+          }
+        },
+        {
+          "name": "Get Editions by pc_id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/editions/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "editions", "1"]
+            },
+            "description": "Returns editions for a specific primary conference."
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Scientific Sessions",
+      "description": "Node.js wrapper for CDBMS scientific sessions endpoints.",
+      "item": [
+        {
+          "name": "Get All Scientific Sessions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/scientific-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "scientific-sessions"]
+            },
+            "description": "Returns scientific sessions grouped by primary conference."
+          }
+        },
+        {
+          "name": "Get Scientific Sessions by pc_id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/scientific-sessions?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "scientific-sessions"],
+              "query": [{ "key": "pc_id", "value": "1" }]
+            }
+          }
+        },
+        {
+          "name": "Get Scientific Session by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/scientific-sessions/10",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "scientific-sessions", "10"]
+            },
+            "description": "Returns a single scientific session by its ID."
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Committee Members",
+      "description": "Node.js wrapper for CDBMS committee members endpoints.",
+      "item": [
+        {
+          "name": "Get All Committee Members",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/committee-members",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "committee-members"]
+            },
+            "description": "Returns committee members grouped by primary conference, with nested editions per member."
+          }
+        },
+        {
+          "name": "Get Committee Members by pc_id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/committee-members/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "committee-members", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Committee Program",
+      "description": "Node.js wrapper for CDBMS committee program endpoints.",
+      "item": [
+        {
+          "name": "Get All Committee Programs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/committee-program",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "committee-program"]
+            },
+            "description": "Returns committee program entries grouped by primary conference, with nested editions per speaker."
+          }
+        },
+        {
+          "name": "Get Committee Program by pc_id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/committee-program/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "committee-program", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Past Events",
+      "description": "Node.js wrapper for CDBMS past events endpoints.",
+      "item": [
+        {
+          "name": "Get All Past Events",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/past-events",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "past-events"]
+            },
+            "description": "Returns past events with gallery, videos, hashtags, committee, speakers, and program."
+          }
+        },
+        {
+          "name": "Get Past Events by pc_id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/past-events?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "past-events"],
+              "query": [{ "key": "pc_id", "value": "1" }]
+            }
+          }
+        },
+        {
+          "name": "Get Past Event by Conference ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/past-events/5",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "past-events", "5"]
+            },
+            "description": "Returns a single past event by conference ID."
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Information Pages",
+      "description": "Node.js wrapper for CDBMS information pages endpoints.",
+      "item": [
+        {
+          "name": "Get All Information Pages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/information-pages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "information-pages"]
+            },
+            "description": "Returns information pages and welcome messages grouped by primary conference."
+          }
+        },
+        {
+          "name": "Get Information Pages by pc_id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/information-pages/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "information-pages", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Menu Pages",
+      "description": "Node.js wrapper for CDBMS menu pages endpoints.",
+      "item": [
+        {
+          "name": "Get All Menu Pages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/menu-pages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "menu-pages"]
+            },
+            "description": "Returns menu structure with resolved URLs for all active primary conferences."
+          }
+        },
+        {
+          "name": "Get Menu Pages by pc_id",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/menu-pages/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "menu-pages", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Form Submissions",
+      "description": "Node.js wrapper for CDBMS form submission endpoints. POST to submit, GET to retrieve.",
+      "item": [
+        {
+          "name": "POST - Contact Form",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"pc_id\": 1,\n    \"message\": \"I would like more information about the conference.\",\n    \"phone\": \"+1234567890\",\n    \"country\": \"United States\",\n    \"organization\": \"MIT\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/contact",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "contact"]
+            },
+            "description": "Submit a contact/enquiry form.\n\nRequired: name, email, pc_id, message\nOptional: phone, country, city, organization"
+          }
+        },
+        {
+          "name": "GET - Contact Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/contact?pc_id=1&limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "contact"],
+              "query": [
+                { "key": "pc_id", "value": "1", "description": "Filter by primary conference ID" },
+                { "key": "limit", "value": "50", "description": "Max records (default 500, max 5000)" },
+                { "key": "offset", "value": "0", "description": "Pagination offset" },
+                { "key": "since", "value": "2026-01-01 00:00:00", "description": "Only records after this datetime", "disabled": true }
+              ]
+            },
+            "description": "Retrieve contact/enquiry submissions."
+          }
+        },
+        {
+          "name": "POST - Registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Jane Smith\",\n    \"email\": \"jane@example.com\",\n    \"pc_id\": 1,\n    \"registration_type\": \"Speaker\",\n    \"sub_type\": \"Early Bird\",\n    \"phone\": \"+1234567890\",\n    \"country\": \"Canada\",\n    \"organization\": \"University of Toronto\",\n    \"num_participants\": 1,\n    \"accompanying_persons\": 0,\n    \"room_type\": \"Single\",\n    \"check_in\": \"2026-05-10\",\n    \"check_out\": \"2026-05-13\",\n    \"registration_price\": \"499.00\",\n    \"accommodation_price\": \"150.00\",\n    \"total_amount\": \"649.00\",\n    \"currency\": \"USD\",\n    \"payment_method\": \"credit_card\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/registrations",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "registrations"]
+            },
+            "description": "Submit a registration form.\n\nRequired: name, email, pc_id, registration_type\nOptional: sub_type, room_type, check_in, check_out, num_participants, accompanying_persons, currency, payment_method, transaction_id, registration_price, accommodation_price, total_amount"
+          }
+        },
+        {
+          "name": "GET - Registration Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/registrations?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "registrations"],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50", "disabled": true },
+                { "key": "offset", "value": "0", "disabled": true },
+                { "key": "since", "value": "2026-01-01 00:00:00", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST - Abstract (JSON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Dr. Alice Brown\",\n    \"email\": \"alice@example.com\",\n    \"pc_id\": 1,\n    \"abstract_title\": \"Novel Approaches in Immunotherapy\",\n    \"interested_in\": \"Oral Presentation\",\n    \"phone\": \"+1234567890\",\n    \"country\": \"UK\",\n    \"organization\": \"Oxford University\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/abstracts",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "abstracts"]
+            },
+            "description": "Submit an abstract (JSON body, no file).\n\nRequired: name, email, pc_id, abstract_title\nOptional: interested_in, phone, country, organization, abstract_file (URL)"
+          }
+        },
+        {
+          "name": "POST - Abstract (File Upload)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "name", "value": "Dr. Alice Brown", "type": "text" },
+                { "key": "email", "value": "alice@example.com", "type": "text" },
+                { "key": "pc_id", "value": "1", "type": "text" },
+                { "key": "abstract_title", "value": "Novel Approaches in Immunotherapy", "type": "text" },
+                { "key": "interested_in", "value": "Poster Presentation", "type": "text" },
+                { "key": "abstract_file", "type": "file", "src": "" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/abstracts",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "abstracts"]
+            },
+            "description": "Submit an abstract with file upload (multipart form).\n\nAllowed file types: PDF, DOC, DOCX\nMax file size: 5MB"
+          }
+        },
+        {
+          "name": "GET - Abstract Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/abstracts?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "abstracts"],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50", "disabled": true },
+                { "key": "offset", "value": "0", "disabled": true },
+                { "key": "since", "value": "2026-01-01 00:00:00", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST - Brochure Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Bob Wilson\",\n    \"email\": \"bob@example.com\",\n    \"pc_id\": 1,\n    \"phone\": \"+1234567890\",\n    \"country\": \"Germany\",\n    \"message\": \"Please send the conference brochure.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/brochure",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "brochure"]
+            },
+            "description": "Submit a brochure request.\n\nRequired: name, email, pc_id\nOptional: phone, country, organization, message"
+          }
+        },
+        {
+          "name": "GET - Brochure Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/brochure?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "brochure"],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50", "disabled": true },
+                { "key": "offset", "value": "0", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST - Subscriber",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"subscriber@example.com\",\n    \"pc_id\": 1,\n    \"name\": \"Chris Lee\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/subscribers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "subscribers"]
+            },
+            "description": "Subscribe to updates.\n\nRequired: email, pc_id\nOptional: name"
+          }
+        },
+        {
+          "name": "GET - Subscriber Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/subscribers?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "subscribers"],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50", "disabled": true },
+                { "key": "offset", "value": "0", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST - Signup for Updates",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"signup@example.com\",\n    \"pc_id\": 1,\n    \"name\": \"Dana Park\",\n    \"phone\": \"+1234567890\",\n    \"country\": \"South Korea\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/signup-for-updates",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "signup-for-updates"]
+            },
+            "description": "Sign up for updates.\n\nRequired: email, pc_id\nOptional: name, phone, country"
+          }
+        },
+        {
+          "name": "GET - Signup Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/signup-for-updates?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "signup-for-updates"],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50", "disabled": true },
+                { "key": "offset", "value": "0", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "POST - Generic Form Submission",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"form_type\": \"contact\",\n    \"name\": \"Test User\",\n    \"email\": \"test@example.com\",\n    \"pc_id\": 1,\n    \"message\": \"Generic form submission test.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/form-submissions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "form-submissions"]
+            },
+            "description": "Generic form submission endpoint. Pass form_type in the body.\n\nValid form_type values: contact, register, abstract, brochure, subscribers, signup, getintouch"
+          }
+        },
+        {
+          "name": "GET - All Form Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/forms/form-submissions?pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "forms", "form-submissions"],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "100", "disabled": true },
+                { "key": "offset", "value": "0", "disabled": true },
+                { "key": "since", "value": "2026-01-01 00:00:00", "disabled": true }
+              ]
+            },
+            "description": "Retrieve all form submissions regardless of type. All query params are optional."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Elasticsearch - Form Submissions",
+      "description": "Form submissions stored in Elasticsearch index: cdbms_form_submissions.\n\nMandatory fields: form_type (from URL), pc_id, conference_id, email.\nValid form_type values: register, contact, abstract, brochure, subscribers, signup, getintouch.\n\nColumns match MySQL form_submissions table exactly.",
+      "item": [
+        {
+          "name": "POST - Submit Contact",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"pc_id\": 1,\n    \"conference_id\": 5,\n    \"phone\": \"+1234567890\",\n    \"country\": \"United States\",\n    \"organization\": \"MIT\",\n    \"message\": \"I would like more information.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions/contact",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions", "contact"]
+            },
+            "description": "Submit contact form to Elasticsearch.\n\nMandatory: pc_id, conference_id, email\nAuto-sets: form_type, created_dt, status, admin_status, ip_address, user_agent"
+          }
+        },
+        {
+          "name": "POST - Submit Registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Jane Smith\",\n    \"email\": \"jane@example.com\",\n    \"pc_id\": 1,\n    \"conference_id\": 5,\n    \"registration_type\": \"Speaker\",\n    \"sub_type\": \"Early Bird\",\n    \"phone\": \"+1234567890\",\n    \"country\": \"Canada\",\n    \"organization\": \"University of Toronto\",\n    \"num_participants\": 1,\n    \"registration_price\": 499.00,\n    \"total_amount\": 649.00,\n    \"currency\": \"USD\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions", "register"]
+            },
+            "description": "Submit registration to Elasticsearch.\n\nAlso accepts aliases: reg_type, occupancy, checkin_date, checkout_date, participants, reg_price, total_price"
+          }
+        },
+        {
+          "name": "POST - Submit Abstract (with file upload to S3)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "", "description": "PDF/DOC/DOCX/ODT/RTF, max 5MB. Uploaded to S3, URL stored in pdf_file." },
+                { "key": "name", "value": "Dr. Alice Brown", "type": "text" },
+                { "key": "email", "value": "alice@example.com", "type": "text" },
+                { "key": "pc_id", "value": "234", "type": "text" },
+                { "key": "conference_id", "value": "611", "type": "text" },
+                { "key": "abstract_title", "value": "Novel Approaches in Immunotherapy", "type": "text" },
+                { "key": "interested_in", "value": "Oral Presentation", "type": "text" },
+                { "key": "country", "value": "UK", "type": "text" },
+                { "key": "organization", "value": "Oxford University", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions/abstract",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions", "abstract"]
+            },
+            "description": "Submit abstract with file upload (multipart). File is uploaded to S3 bucket magnus-group at {conference_page_url}/abstracts/abstract_{ts}_{rand}.{ext} and the public URL is stored in the pdf_file field. Public endpoint - no auth required."
+          }
+        },
+        {
+          "name": "GET - All Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions?pc_id=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions"],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0", "disabled": true },
+                { "key": "form_type", "value": "contact", "disabled": true },
+                { "key": "email", "value": "john@example.com", "disabled": true },
+                { "key": "admin_status", "value": "pending", "disabled": true },
+                { "key": "q", "value": "search term", "description": "Full-text search", "disabled": true }
+              ]
+            },
+            "description": "Get all form submissions from Elasticsearch. Supports filters and full-text search with ?q=."
+          }
+        },
+        {
+          "name": "GET - By Type",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions/:type?pc_id=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions", ":type"],
+              "variable": [
+                { "key": "type", "value": "register", "description": "register, contact, abstract, brochure, subscribers, signup, getintouch" }
+              ],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0", "disabled": true },
+                { "key": "q", "value": "search", "disabled": true }
+              ]
+            },
+            "description": "Get submissions filtered by type from Elasticsearch."
+          }
+        },
+        {
+          "name": "GET - Search",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions/search?q=John&pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions", "search"],
+              "query": [
+                { "key": "q", "value": "John", "description": "Search across name, email, message, organization, etc." },
+                { "key": "pc_id", "value": "1", "disabled": true },
+                { "key": "form_type", "value": "contact", "disabled": true },
+                { "key": "limit", "value": "50", "disabled": true }
+              ]
+            },
+            "description": "Full-text search across all form submissions in Elasticsearch."
+          }
+        },
+        {
+          "name": "GET - By Document ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions", "doc", ":id"],
+              "variable": [
+                { "key": "id", "value": "DOC_ID_HERE", "description": "Elasticsearch document ID" }
+              ]
+            },
+            "description": "Get a single form submission by its Elasticsearch document ID."
+          }
+        },
+        {
+          "name": "PUT - Update Submission",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"admin_status\": \"reviewed\",\n    \"notes\": \"Reviewed and approved\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions", "doc", ":id"],
+              "variable": [
+                { "key": "id", "value": "DOC_ID_HERE", "description": "Elasticsearch document ID" }
+              ]
+            },
+            "description": "Update a form submission (e.g. admin_status, notes, payment_status)."
+          }
+        },
+        {
+          "name": "DELETE - Soft Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/form-submissions/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "form-submissions", "doc", ":id"],
+              "variable": [
+                { "key": "id", "value": "DOC_ID_HERE", "description": "Elasticsearch document ID" }
+              ]
+            },
+            "description": "Soft delete a form submission (sets is_deleted=1)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Elasticsearch - Trying Form Submissions",
+      "description": "Trying form submissions stored in Elasticsearch index: cdbms_trying_form_submissions.\n\nMandatory fields: form_type (from URL), pc_id, conference_id, email.\nValid form_type values: register, contact, abstract, brochure, subscribers, signup, getintouch.\n\nSame structure as cdbms_form_submissions but for trying/test forms.",
+      "item": [
+        {
+          "name": "POST - Submit Contact",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"pc_id\": 1,\n    \"conference_id\": 5,\n    \"phone\": \"+1234567890\",\n    \"country\": \"United States\",\n    \"organization\": \"MIT\",\n    \"message\": \"I would like more information.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions/contact",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions", "contact"]
+            },
+            "description": "Submit contact form to Elasticsearch (trying forms).\n\nMandatory: pc_id, conference_id, email\nAuto-sets: form_type, created_dt, status, admin_status, ip_address, user_agent"
+          }
+        },
+        {
+          "name": "POST - Submit Registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Jane Smith\",\n    \"email\": \"jane@example.com\",\n    \"pc_id\": 1,\n    \"conference_id\": 5,\n    \"registration_type\": \"Speaker\",\n    \"sub_type\": \"Early Bird\",\n    \"phone\": \"+1234567890\",\n    \"country\": \"Canada\",\n    \"organization\": \"University of Toronto\",\n    \"num_participants\": 1,\n    \"registration_price\": 499.00,\n    \"total_amount\": 649.00,\n    \"currency\": \"USD\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions", "register"]
+            },
+            "description": "Submit registration to Elasticsearch (trying forms).\n\nAlso accepts aliases: reg_type, occupancy, checkin_date, checkout_date, participants, reg_price, total_price"
+          }
+        },
+        {
+          "name": "POST - Submit Abstract",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Dr. Alice Brown\",\n    \"email\": \"alice@example.com\",\n    \"pc_id\": 1,\n    \"conference_id\": 5,\n    \"abstract_title\": \"Novel Approaches in Immunotherapy\",\n    \"interested_in\": \"Oral Presentation\",\n    \"country\": \"UK\",\n    \"organization\": \"Oxford University\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions/abstract",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions", "abstract"]
+            },
+            "description": "Submit abstract to Elasticsearch (trying forms)."
+          }
+        },
+        {
+          "name": "GET - All Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions?pc_id=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions"],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0", "disabled": true },
+                { "key": "form_type", "value": "contact", "disabled": true },
+                { "key": "email", "value": "john@example.com", "disabled": true },
+                { "key": "admin_status", "value": "pending", "disabled": true },
+                { "key": "q", "value": "search term", "description": "Full-text search", "disabled": true }
+              ]
+            },
+            "description": "Get all trying form submissions from Elasticsearch. Supports filters and full-text search with ?q=."
+          }
+        },
+        {
+          "name": "GET - By Type",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions/:type?pc_id=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions", ":type"],
+              "variable": [
+                { "key": "type", "value": "register", "description": "register, contact, abstract, brochure, subscribers, signup, getintouch" }
+              ],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0", "disabled": true },
+                { "key": "q", "value": "search", "disabled": true }
+              ]
+            },
+            "description": "Get trying submissions filtered by type from Elasticsearch."
+          }
+        },
+        {
+          "name": "GET - Search",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions/search?q=John&pc_id=1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions", "search"],
+              "query": [
+                { "key": "q", "value": "John", "description": "Search across name, email, message, organization, etc." },
+                { "key": "pc_id", "value": "1", "disabled": true },
+                { "key": "form_type", "value": "contact", "disabled": true },
+                { "key": "limit", "value": "50", "disabled": true }
+              ]
+            },
+            "description": "Full-text search across all trying form submissions in Elasticsearch."
+          }
+        },
+        {
+          "name": "GET - By Document ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions", "doc", ":id"],
+              "variable": [
+                { "key": "id", "value": "DOC_ID_HERE", "description": "Elasticsearch document ID" }
+              ]
+            },
+            "description": "Get a single trying form submission by its Elasticsearch document ID."
+          }
+        },
+        {
+          "name": "PUT - Update Submission",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"admin_status\": \"reviewed\",\n    \"notes\": \"Reviewed and approved\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions", "doc", ":id"],
+              "variable": [
+                { "key": "id", "value": "DOC_ID_HERE", "description": "Elasticsearch document ID" }
+              ]
+            },
+            "description": "Update a trying form submission (e.g. admin_status, notes, payment_status)."
+          }
+        },
+        {
+          "name": "DELETE - Soft Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/trying-form-submissions/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "trying-form-submissions", "doc", ":id"],
+              "variable": [
+                { "key": "id", "value": "DOC_ID_HERE", "description": "Elasticsearch document ID" }
+              ]
+            },
+            "description": "Soft delete a trying form submission (sets is_deleted=1)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "CDBMS Wrapper - Metadata",
+      "description": "Node.js wrapper for CDBMS metadata endpoints.",
+      "item": [
+        {
+          "name": "Get All Metadata",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/metadata",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "metadata"]
+            },
+            "description": "Returns continents, countries, cities, subjects, and years."
+          }
+        },
+        {
+          "name": "Get Metadata by Key",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/cdbms/metadata/countries",
+              "host": ["{{base_url}}"],
+              "path": ["api", "cdbms", "metadata", "countries"]
+            },
+            "description": "Returns specific metadata. Valid keys: continents, countries, cities, subjects, years"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MySQL Direct",
+      "description": "Direct MySQL database access to form_submissions table. All form types go into one table with form_type column.\n\nValid form types: contact, register, abstract, brochure, subscribers, signup, getintouch",
+      "item": [
+        {
+          "name": "List All Tables",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/mysql/tables",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "tables"]
+            },
+            "description": "Lists all tables in the MySQL database with row counts."
+          }
+        },
+        {
+          "name": "Get Form Schema & Valid Types",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/mysql/forms/columns",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "forms", "columns"]
+            },
+            "description": "Returns form_submissions table columns, valid form types, and field alias mappings."
+          }
+        },
+        {
+          "name": "POST - Submit Contact",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"John Doe\",\n    \"email\": \"john@example.com\",\n    \"pc_id\": 1,\n    \"phone\": \"+1234567890\",\n    \"country\": \"United States\",\n    \"organization\": \"MIT\",\n    \"message\": \"I would like more information about the conference.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/mysql/forms/contact",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "forms", "contact"]
+            },
+            "description": "Submit a contact enquiry directly to MySQL form_submissions table.\n\nAuto-sets: form_type=contact, created_dt, status=1, admin_status=pending, sync=0, sync_id, ip_address, user_agent"
+          }
+        },
+        {
+          "name": "POST - Submit Registration",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Jane Smith\",\n    \"email\": \"jane@example.com\",\n    \"pc_id\": 1,\n    \"registration_type\": \"Speaker\",\n    \"sub_type\": \"Early Bird\",\n    \"phone\": \"+1234567890\",\n    \"country\": \"Canada\",\n    \"organization\": \"University of Toronto\",\n    \"num_participants\": 1,\n    \"accompanying_persons\": 0,\n    \"room_type\": \"Single\",\n    \"check_in\": \"2026-05-10\",\n    \"check_out\": \"2026-05-13\",\n    \"registration_price\": \"499.00\",\n    \"accommodation_price\": \"150.00\",\n    \"total_amount\": \"649.00\",\n    \"currency\": \"USD\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/mysql/forms/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "forms", "register"]
+            },
+            "description": "Submit a registration directly to MySQL.\n\nAlso accepts aliases: reg_type, occupancy, checkin_date, checkout_date, participants, accompanying, reg_price, occupancy_price, total_price, price_type"
+          }
+        },
+        {
+          "name": "POST - Submit Abstract",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Dr. Alice Brown\",\n    \"email\": \"alice@example.com\",\n    \"pc_id\": 1,\n    \"abstract_title\": \"Novel Approaches in Immunotherapy\",\n    \"interested_in\": \"Oral Presentation\",\n    \"country\": \"UK\",\n    \"organization\": \"Oxford University\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/mysql/forms/abstract",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "forms", "abstract"]
+            },
+            "description": "Submit an abstract directly to MySQL."
+          }
+        },
+        {
+          "name": "POST - Submit Brochure",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Bob Wilson\",\n    \"email\": \"bob@example.com\",\n    \"pc_id\": 1,\n    \"country\": \"Germany\",\n    \"message\": \"Please send the conference brochure.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/mysql/forms/brochure",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "forms", "brochure"]
+            },
+            "description": "Submit a brochure request directly to MySQL."
+          }
+        },
+        {
+          "name": "POST - Submit Subscriber",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"subscriber@example.com\",\n    \"pc_id\": 1,\n    \"name\": \"Chris Lee\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/mysql/forms/subscribers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "forms", "subscribers"]
+            },
+            "description": "Subscribe to updates directly in MySQL."
+          }
+        },
+        {
+          "name": "GET - All Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/mysql/forms?pc_id=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "forms"],
+              "query": [
+                { "key": "pc_id", "value": "1", "description": "Filter by primary conference" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0", "disabled": true },
+                { "key": "form_type", "value": "contact", "description": "Filter by form type", "disabled": true },
+                { "key": "admin_status", "value": "pending", "disabled": true }
+              ]
+            },
+            "description": "Get all form submissions across all types from MySQL."
+          }
+        },
+        {
+          "name": "GET - By Form Type",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/mysql/forms/:formType?pc_id=1&limit=50",
+              "host": ["{{base_url}}"],
+              "path": ["api", "mysql", "forms", ":formType"],
+              "variable": [
+                { "key": "formType", "value": "register", "description": "Form type: contact, register, abstract, brochure, subscribers, signup, getintouch" }
+              ],
+              "query": [
+                { "key": "pc_id", "value": "1" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0", "disabled": true }
+              ]
+            },
+            "description": "Get form submissions filtered by form type from MySQL."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Elasticsearch - Speakers Info",
+      "description": "Read API for cdbms_edition_speakers Elasticsearch index. Same pattern as Committee Members.",
+      "item": [
+        {
+          "name": "Get All Speakers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/speakers",
+              "host": ["{{base_url}}"],
+              "path": ["api", "speakers"]
+            },
+            "description": "Get all speaker documents from cdbms_edition_speakers index."
+          }
+        },
+        {
+          "name": "Search Speakers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/speakers/search?q=dermatology",
+              "host": ["{{base_url}}"],
+              "path": ["api", "speakers", "search"],
+              "query": [
+                { "key": "q", "value": "dermatology", "description": "Search query (required)" }
+              ]
+            },
+            "description": "Search speakers by keyword across all fields."
+          }
+        },
+        {
+          "name": "Get Speaker By ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/speakers/pc_1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "speakers", "pc_1"]
+            },
+            "description": "Get a single speaker document by ES document ID (e.g. pc_1)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "IP Access Control",
+      "description": "OTP-based IP authorization. Step 1: submit form → Step 2: validate OTP → IP stored in cdbms_allowed_ip index.",
+      "item": [
+        {
+          "name": "Step 1 - Submit Form (Send OTP)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john@magnusgroup.co.in\",\n  \"phone\": \"9876543210\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ip-access/submit",
+              "host": ["{{base_url}}"],
+              "path": ["api", "ip-access", "submit"]
+            },
+            "description": "Submit name, email (must be @magnusgroup.co.in), phone (optional). Sends a 6-digit OTP to the email via SendGrid. OTP valid for 10 minutes."
+          }
+        },
+        {
+          "name": "Step 2 - Validate OTP (Authorize IP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.success && json.ip) {",
+                  "    pm.collectionVariables.set('authorized_ip', json.ip);",
+                  "    console.log('Authorized IP saved:', json.ip);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john@magnusgroup.co.in\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ip-access/validate-otp",
+              "host": ["{{base_url}}"],
+              "path": ["api", "ip-access", "validate-otp"]
+            },
+            "description": "Submit email + OTP received via mail. On success, the requesting IP is stored in cdbms_allowed_ip index with active=true."
+          }
+        },
+        {
+          "name": "Check IP Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/ip-access/status",
+              "host": ["{{base_url}}"],
+              "path": ["api", "ip-access", "status"]
+            },
+            "description": "Check if the requesting IP is currently authorized in cdbms_allowed_ip."
+          }
+        },
+        {
+          "name": "List All Authorized IPs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/ip-access/list",
+              "host": ["{{base_url}}"],
+              "path": ["api", "ip-access", "list"],
+              "query": [
+                { "key": "active", "value": "true", "disabled": true }
+              ]
+            },
+            "description": "List all entries in cdbms_allowed_ip. Filter by ?active=true or ?active=false. Requires JWT."
+          }
+        },
+        {
+          "name": "Update IP Record",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\",\n  \"phone\": \"9999999999\",\n  \"active\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/ip-access/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "ip-access", ":id"],
+              "variable": [{ "key": "id", "value": "<es_doc_id>" }]
+            },
+            "description": "Update name, phone, or active flag of an IP record by Elasticsearch doc ID. Requires JWT."
+          }
+        },
+        {
+          "name": "Revoke IP Access",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/ip-access/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "ip-access", ":id"],
+              "variable": [{ "key": "id", "value": "<es_doc_id>" }]
+            },
+            "description": "Soft-delete (set active=false) an authorized IP by Elasticsearch doc ID. Requires JWT."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Elasticsearch - Registration Prices",
+      "item": [
+        {
+          "name": "Create Registration Price",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pc_id\": 1,\n  \"conference_id\": 1,\n  \"registration_type\": \"speaker\",\n  \"sub_type\": \"oral\",\n  \"category\": \"early_bird\",\n  \"early_bird_price\": 499.00,\n  \"regular_price\": 699.00,\n  \"late_price\": 899.00,\n  \"accommodation_price\": 150.00,\n  \"accompanying_price\": 200.00,\n  \"currency\": \"USD\",\n  \"early_bird_end\": \"2026-06-01\",\n  \"regular_end\": \"2026-08-01\",\n  \"description\": \"Speaker registration - oral presentation\",\n  \"includes\": \"Conference kit, lunch, certificate, proceedings\",\n  \"sort_order\": 1\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/registration-prices",
+              "host": ["{{base_url}}"],
+              "path": ["api", "registration-prices"]
+            },
+            "description": "Create a new registration price entry. Requires JWT."
+          }
+        },
+        {
+          "name": "Get All Registration Prices",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/registration-prices",
+              "host": ["{{base_url}}"],
+              "path": ["api", "registration-prices"],
+              "query": [
+                { "key": "pc_id", "value": "1", "disabled": true },
+                { "key": "conference_id", "value": "1", "disabled": true },
+                { "key": "registration_type", "value": "speaker", "disabled": true },
+                { "key": "category", "value": "early_bird", "disabled": true },
+                { "key": "currency", "value": "USD", "disabled": true },
+                { "key": "q", "value": "speaker", "disabled": true }
+              ]
+            },
+            "description": "List all registration prices. Supports filters: pc_id, conference_id, registration_type, category, currency, q (search). Requires JWT."
+          }
+        },
+        {
+          "name": "Search Registration Prices",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/registration-prices/search?q=speaker",
+              "host": ["{{base_url}}"],
+              "path": ["api", "registration-prices", "search"],
+              "query": [
+                { "key": "q", "value": "speaker" },
+                { "key": "pc_id", "value": "1", "disabled": true },
+                { "key": "conference_id", "value": "1", "disabled": true }
+              ]
+            },
+            "description": "Search registration prices by keyword across type, category, description, includes fields. Requires JWT."
+          }
+        },
+        {
+          "name": "Get Registration Price by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/registration-prices/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "registration-prices", ":id"],
+              "variable": [{ "key": "id", "value": "<es_doc_id>" }]
+            },
+            "description": "Get a single registration price by Elasticsearch doc ID. Requires JWT."
+          }
+        },
+        {
+          "name": "Update Registration Price",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"early_bird_price\": 449.00,\n  \"regular_price\": 649.00,\n  \"late_price\": 849.00,\n  \"description\": \"Updated speaker registration price\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/registration-prices/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "registration-prices", ":id"],
+              "variable": [{ "key": "id", "value": "<es_doc_id>" }]
+            },
+            "description": "Update a registration price by Elasticsearch doc ID. Requires JWT."
+          }
+        },
+        {
+          "name": "Delete Registration Price",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/registration-prices/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "registration-prices", ":id"],
+              "variable": [{ "key": "id", "value": "<es_doc_id>" }]
+            },
+            "description": "Soft-delete a registration price by Elasticsearch doc ID. Requires JWT."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Elasticsearch - Forms Log",
+      "item": [
+        {
+          "name": "Create Log Entry",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"form_type\": \"register\",\n  \"pc_id\": 1,\n  \"conference_id\": 1,\n  \"email\": \"user@example.com\",\n  \"action\": \"failed\",\n  \"submission_id\": \"<es_doc_id_optional>\",\n  \"error_message\": \"Duplicate submission detected\",\n  \"error_code\": \"DUPLICATE\",\n  \"request_payload\": {\"name\": \"John Doe\", \"email\": \"user@example.com\", \"pc_id\": 1},\n  \"notes\": \"User tried to submit duplicate registration\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/forms-log",
+              "host": ["{{base_url}}"],
+              "path": ["api", "forms-log"]
+            },
+            "description": "Create a new forms log entry. Required: form_type, pc_id, conference_id, email, action. Optional: submission_id, error_message, error_code, request_payload, notes. ip_address and user_agent are auto-captured. Requires JWT."
+          }
+        },
+        {
+          "name": "Get All Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/forms-log",
+              "host": ["{{base_url}}"],
+              "path": ["api", "forms-log"],
+              "query": [
+                { "key": "submission_id", "value": "<es_doc_id>", "disabled": true },
+                { "key": "form_type", "value": "register", "disabled": true },
+                { "key": "pc_id", "value": "1", "disabled": true },
+                { "key": "conference_id", "value": "1", "disabled": true },
+                { "key": "action", "value": "created", "disabled": true },
+                { "key": "email", "value": "user@example.com", "disabled": true },
+                { "key": "performed_by", "value": "admin@example.com", "disabled": true },
+                { "key": "q", "value": "search term", "disabled": true },
+                { "key": "limit", "value": "50", "disabled": true },
+                { "key": "offset", "value": "0", "disabled": true }
+              ]
+            },
+            "description": "List all forms log entries. Supports filters: submission_id, form_type, pc_id, conference_id, action, email, performed_by, q (search). Requires JWT."
+          }
+        },
+        {
+          "name": "Search Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/forms-log/search?q=approved",
+              "host": ["{{base_url}}"],
+              "path": ["api", "forms-log", "search"],
+              "query": [
+                { "key": "q", "value": "approved" },
+                { "key": "submission_id", "value": "<es_doc_id>", "disabled": true },
+                { "key": "form_type", "value": "register", "disabled": true },
+                { "key": "pc_id", "value": "1", "disabled": true },
+                { "key": "action", "value": "approved", "disabled": true }
+              ]
+            },
+            "description": "Search forms log entries by keyword across action, field_changed, old_value, new_value, performed_by, notes fields. Requires JWT."
+          }
+        },
+        {
+          "name": "Get Logs by Submission ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/forms-log/submission/:submissionId",
+              "host": ["{{base_url}}"],
+              "path": ["api", "forms-log", "submission", ":submissionId"],
+              "variable": [{ "key": "submissionId", "value": "<es_doc_id>" }]
+            },
+            "description": "Get all log entries for a specific form submission by its Elasticsearch doc ID. Requires JWT."
+          }
+        },
+        {
+          "name": "Get Log Entry by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/forms-log/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "forms-log", "doc", ":id"],
+              "variable": [{ "key": "id", "value": "<es_doc_id>" }]
+            },
+            "description": "Get a single log entry by Elasticsearch doc ID. Requires JWT."
+          }
+        },
+        {
+          "name": "Update Log Entry",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Updated log note\",\n  \"error_message\": \"Updated error description\",\n  \"error_code\": \"VALIDATION_ERROR\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/forms-log/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "forms-log", "doc", ":id"],
+              "variable": [{ "key": "id", "value": "<es_doc_id>" }]
+            },
+            "description": "Update a log entry by Elasticsearch doc ID. Requires JWT."
+          }
+        },
+        {
+          "name": "Delete Log Entry",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": {
+              "raw": "{{base_url}}/api/forms-log/doc/:id",
+              "host": ["{{base_url}}"],
+              "path": ["api", "forms-log", "doc", ":id"],
+              "variable": [{ "key": "id", "value": "<es_doc_id>" }]
+            },
+            "description": "Soft-delete a log entry by Elasticsearch doc ID. Requires JWT."
+          }
+        }
+      ]
+    }
+  ]
+}

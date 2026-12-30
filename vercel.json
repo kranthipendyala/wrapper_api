@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "regions": ["bom1"],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "api/index.js"
+    }
+  ],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 30
+    }
+  }
+}
